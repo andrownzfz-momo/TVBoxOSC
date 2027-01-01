@@ -64,6 +64,10 @@ jobs:
           echo '默认配置地址（jsDelivr加速，指向本仓库tvbox-config.json）'
           sed -i 's#Hawk.get(HawkConfig.API_URL, "")#Hawk.get(HawkConfig.API_URL, "https://cdn.jsdelivr.net/gh/andrownzfz-momo/TVBoxOSC@master/tvbox-config.json")#g' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java
           grep -n 'cdn.jsdelivr.net/gh/andrownzfz-momo' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java | head -3
+          echo '无点播站点时首页不再无限转圈：显示空状态并提示，首次默认进直播'
+          sed -i 's#sourceViewModel.getSort(null);#showEmpty(); Toast.makeText(this, "默认配置暂无点播站点，可进直播或在设置填配置地址", Toast.LENGTH_LONG).show();#' app/src/main/java/com/github/tvbox/osc/ui/activity/HomeActivity.java
+          sed -i 's#Hawk.get(HawkConfig.DEFAULT_LOAD_LIVE, false)#Hawk.get(HawkConfig.DEFAULT_LOAD_LIVE, true)#' app/src/main/java/com/github/tvbox/osc/ui/activity/HomeActivity.java
+          grep -n 'showEmpty(); Toast' app/src/main/java/com/github/tvbox/osc/ui/activity/HomeActivity.java
           echo 'R8压缩：release已minifyEnabled(R8兼容模式)，追加shrinkResources；full mode与xmlpull冲突不可用'
           sed -i '/minifyEnabled true/a\            shrinkResources true' app/build.gradle
           grep -n -A2 'release {' app/build.gradle | head -6
