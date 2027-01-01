@@ -1,4 +1,4 @@
-name: Test
+name: Build GlobalTV (TVBoxOS)
 
 on:
   schedule:
@@ -14,21 +14,12 @@ on:
         required: false
         type: boolean
 
+permissions:
+  contents: write
+
 jobs:
   build:
-    needs: telegram-bot-api
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - userName: q215613905
-            repoName: TVBoxOS
-            branchName: main
-          - userName: takagen99
-            repoName: Box
-            branchName: main
-            java_ver: 17
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,11 +27,11 @@ jobs:
           fetch-depth: 0
       - name: Check New Commit
         run: |
-          upStream=https://github.com/${{ matrix.userName }}/${{ matrix.repoName }}
+          upStream=https://github.com/q215613905/TVBoxOS
           echo "upStream=$upStream" >> $GITHUB_ENV
-          commit=$(curl -sL $upStream/commits/${{ matrix.branchName }} |grep -o "/${{ matrix.userName }}/${{ matrix.repoName }}/commit/[a-z0-9]\+" |head -1 | cut -d\/ -f5)
+          commit=$(curl -sL $upStream/commits/main |grep -o "/q215613905/TVBoxOS/commit/[a-z0-9]\+" |head -1 | cut -d\/ -f5)
           if [[ -z "${commit}" ]]; then
-            commit=$(curl -s "https://api.github.com/repos/${{ matrix.userName }}/${{ matrix.repoName }}/commits/${{ matrix.branchName }}?per_page=1" | jq -r '.sha' )
+            commit=$(curl -s "https://api.github.com/repos/q215613905/TVBoxOS/commits/main?per_page=1" | jq -r '.sha' )
           fi
           if ! grep -q "$commit" README.md || [ "${{ inputs.rebuild }}" == "true" ]; then
             echo "commit=$commit" >> $GITHUB_ENV
@@ -59,57 +50,45 @@ jobs:
         working-directory: TVBoxOSC
         run: |
           echo '修改VersionName'
-          if [ "${{ matrix.userName }}" == "takagen99" ]; then
-            # 进行 sed 修改
-            sed -i 's/\.concat(buildTime())/ +\"${{ env.tag }}\"/g' app/build.gradle 
-            # 目前关于页面没有合并我的分支
-            sed -i "/android:text=/s#=\"#=\"${{ env.tag }}\\\\n\\\\n#" app/src/main/res/layout/dialog_about.xml
-          else
-             sed -i "/versionName/s#[0-9a-zA-Z_\.\'\"-]\+\$#\'${{ env.tag }}\'#" app/build.gradle
-             sed -i "/android:text=/s#=\"#=\"${{ env.tag }}\\\\n\\\\n#" app/src/main/res/layout/dialog_about.xml
-          fi 
+          sed -i "/versionName/s#[0-9a-zA-Z_\.\'\"-]\+\$#'${{ env.tag }}'#" app/build.gradle
+          sed -i "/android:text=/s#=\"#=\"${{ env.tag }}\\n\\n#" app/src/main/res/layout/dialog_about.xml
           echo 'crosswalk源，防挂'
           if grep -q 'crosswalk' build.gradle; then
-            sed -i "/crosswalk/a\        maven { url 'https://j4uq.github.io/crosswalk/releases/crosswalk/android/maven2' }" build.gradle
+            sed -i "/crosswalk/a\\        maven { url 'https://j4uq.github.io/crosswalk/releases/crosswalk/android/maven2' }" build.gradle
           else
-            sed -i "/jitpack.io/a\        maven { url 'https://j4uq.github.io/crosswalk/releases/crosswalk/android/maven2' }" build.gradle
+            sed -i "/jitpack.io/a\\        maven { url 'https://j4uq.github.io/crosswalk/releases/crosswalk/android/maven2' }" build.gradle
           fi
+          echo '应用名改为全球影视'
+          sed -i 's#<string name="app_name">TVBox</string>#<string name="app_name">全球影视</string>#' app/src/main/res/values/strings.xml
+          grep app_name app/src/main/res/values/strings.xml
+          echo '默认配置地址（jsDelivr加速，指向本仓库tvbox-config.json）'
+          sed -i 's#Hawk.get(HawkConfig.API_URL, "")#Hawk.get(HawkConfig.API_URL, "https://cdn.jsdelivr.net/gh/andrownzfz-momo/TVBoxOSC@master/tvbox-config.json")#g' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java
+          grep -n 'cdn.jsdelivr.net/gh/andrownzfz-momo' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java | head -3
       - name: Compress Source Code
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
         run: |
-          #zip -q -x ".git/*" -x  ".github/*" -r sourceCode-${{ env.commitS }}.zip .
           tar -cJf sourceCode-${{ env.commitS }}.tar.xz --exclude=.git --exclude=.github *
-      
       - name: Setup Python
-        #if: ${{ matrix.userName == 'q215613905' && env.commit }}
         if: ${{ env.commit }}
         uses: actions/setup-python@v7
         with:
           python-version: '3.8'
-
       - name: Install Python dependencies
-        #if: ${{ matrix.userName == 'q215613905' && env.commit }}
         if: ${{ env.commit }}
         run: |
           python -m pip install --upgrade pip
           pip install lxml ujson pyquery requests jsonpath cachetools pycryptodome beautifulsoup4
-
-      - name: Modify pyramid——build.gradle
+      - name: Modify pyramid build.gradle
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
         run: |
-          # 替换Windows路径为系统Python路径
-          # sed -i "s|buildPython(\"D:/Programs/Python/Python38/python.exe\")|buildPython(\"/usr/bin/python3\")|g" pyramid/build.gradle
           sed -i '/buildPython.*python.exe/d' pyramid/build.gradle
-
       - name: Setup Python local.properties
-        #if: ${{ matrix.userName == 'q215613905' && env.commit }}
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
-        run: echo "" > local.properties 
-          
-      - name: Release Apk Sign
+        run: echo "" > local.properties
+      - name: Release Apk Sign (own key)
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
         run: |
@@ -118,16 +97,11 @@ jobs:
           signingConfigs="$(echo "$signingConfigs" |base64 -d )"
           signingConfig="$(echo "$signingConfig" |base64 -d )"
           sed -i -e "/defaultConfig {/i\\$signingConfigs " -e "/debug {/a\\$signingConfig " -e "/release {/a\\$signingConfig " app/build.gradle
-          cp -f ${{ github.workspace }}/.github/workflows/TVBoxOSC.jks app/TVBoxOSC.jks
-          sed -i '$a\RELEASE_STORE_FILE=./TVBoxOSC.jks'     ./gradle.properties
-          sed -i '$a\RELEASE_KEY_ALIAS=TVBoxOSC'            ./gradle.properties
-          sed -i '$a\RELEASE_STORE_PASSWORD=TVBoxOSC'       ./gradle.properties
-          sed -i '$a\RELEASE_KEY_PASSWORD=TVBoxOSC'         ./gradle.properties
-      - uses: actions/setup-java@v6
-        if: ${{ matrix.java_ver }}
-        with:
-          distribution: temurin
-          java-version: ${{ matrix.java_ver }}
+          echo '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' | base64 -d > app/release.jks
+          sed -i '$a\RELEASE_STORE_FILE=./release.jks'     ./gradle.properties
+          sed -i '$a\RELEASE_KEY_ALIAS=globaltv'           ./gradle.properties
+          sed -i '$a\RELEASE_STORE_PASSWORD=globaltv123'   ./gradle.properties
+          sed -i '$a\RELEASE_KEY_PASSWORD=globaltv123'     ./gradle.properties
       - uses: gradle/actions/setup-gradle@v6.2.0
         if: ${{ env.commit }}
       - name: Build With Gradle
@@ -143,36 +117,34 @@ jobs:
           rm -rf apk/
           mkdir -p apk/
           for file in `find ~ -name "*release*.apk" -print`; do
-            # 获取文件的基本名称
             base=$(basename "$file")
-            # 如果文件是 TVBox_ 开头
             if [[ "$base" == TVBox_* ]]; then
-              new_base=$(echo "$base" | sed "s/release/${{ matrix.userName }}_${{ env.tag }}/")
+              new_base=$(echo "$base" | sed "s/TVBox_/GlobalTV_/" | sed "s/release/${{ env.tag }}/")
             else
-              new_base="TVBox_${{ matrix.userName }}_${{ env.tag }}.apk"
+              new_base="GlobalTV_${{ env.tag }}.apk"
             fi
-            # 移动并重命名文件
             mv "$file" "apk/$new_base"
           done
           mv sourceCode-${{ env.commitS }}.* apk/
+          ls -lh apk/
       - name: Release Note
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
         run: |
-          lastCommit=$(grep "${{ matrix.userName }}\/${{ matrix.repoName }}" ${{ github.workspace }}/README.md |grep -o '[a-z0-9]\{40\}')
+          lastCommit=$(grep "q215613905/TVBoxOS" ${{ github.workspace }}/README.md |grep -o '[a-z0-9]\{40\}')
           export LESSCHARSET=utf-8
-          echo -e "Credit: [${{ matrix.userName }}](${{ env.upStream }})\nCommit: ${{ env.commit }}\nChangelog:\n\`\`\`" > apk/${{ matrix.userName }}-Release.log
+          echo -e "全球影视 (TVBoxOS基座)\nCredit: [q215613905](${{ env.upStream }})\nCommit: ${{ env.commit }}\n默认配置: https://cdn.jsdelivr.net/gh/andrownzfz-momo/TVBoxOSC@master/tvbox-config.json\nChangelog:\n\`\`\`" > apk/Release.log
           if [ "${{ env.commit }}" == "${lastCommit}" ]; then
-            git log --pretty=format:%B ${{ env.commitS }} -1 |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> apk/${{ matrix.userName }}-Release.log
+            git log --pretty=format:%B ${{ env.commitS }} -1 |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> apk/Release.log
           else
-            git log --pretty=format:%B ${{ env.commitS }}...${lastCommit:0:7} |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> apk/${{ matrix.userName }}-Release.log
+            git log --pretty=format:%B ${{ env.commitS }}...${lastCommit:0:7} |sed -e "s# \{2,\}#\n#g" -e "/^Merge \(pull\|branch\|remote\)/d" -e '/^$/d' |cat -n |sort -k2,2 -k1,1n |uniq -f1 |sort -k1,1n |cut -f2- >> apk/Release.log
           fi
-          echo -e '\n```' >> apk/${{ matrix.userName }}-Release.log
+          echo -e '\n```' >> apk/Release.log
       - name: Upload App To Artifact
         uses: actions/upload-artifact@v7
         if: ${{ env.commit }}
         with:
-          name: ${{ matrix.userName }}-${{ matrix.repoName }}
+          name: GlobalTV-TVBoxOS
           path: |
             TVBoxOSC/apk/*
       - name: Whether Or Not to Publish
@@ -185,33 +157,12 @@ jobs:
         with:
           name: ${{ env.tag }}
           tag: ${{ env.tag }}
-          bodyFile: TVBoxOSC/apk/${{ matrix.userName }}-Release.log
+          bodyFile: TVBoxOSC/apk/Release.log
           allowUpdates: true
           removeArtifacts: true
           artifacts: |
             TVBoxOSC/apk/*.apk
             TVBoxOSC/apk/sourceCode-${{ env.commitS }}.*
-      - name: Download Telegram Bot API Binary
-        if: ${{ env.commit }}
-        uses: actions/download-artifact@v8
-        with:
-          name: telegram-bot-api-binary
-          path: TVBoxOSC
-      - name: Post To Telegram
-        if: ${{ env.commit }}
-        working-directory: TVBoxOSC
-        env:
-          CHAT_ID: -1001734684817
-          TELEGRAM_TOKEN: ${{ secrets.BOT_TOKEN }}
-        run: |
-          if [ -n "${{ secrets.BOT_TOKEN }}" ]; then
-            sed -i -e '1s/\[\(.*\)\].*/#\1/' -e 's#\([&"\/]\)#\\\1#g' apk/${{ matrix.userName }}-Release.log
-            mv -f apk/${{ matrix.userName }}-Release.log caption.txt
-            chmod +x telegram-bot-api-binary
-            ./telegram-bot-api-binary --api-id=21724 --api-hash=3e0cb5efcd52300aec5994fdfc5bdc16 --local 2>&1 > /dev/null &
-            mv ../.github/scripts/upload.py ./
-            python upload.py
-          fi
       - name: Push to master
         if: ${{ env.commit }}
         run: |
@@ -222,59 +173,7 @@ jobs:
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote set-url --add origin "https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}"
           git pull --rebase
-          sed -i "/${{ matrix.userName }}\/${{ matrix.repoName }}/s#Updated: [a-zA-Z0-9]*#Updated: ${{ env.commit }}#" README.md
+          sed -i "/q215613905\/TVBoxOS/s#Updated: [a-zA-Z0-9]*#Updated: ${{ env.commit }}#" README.md
           git add --all
           git commit -m "${{ env.commit }}"
-          git push -u -f origin master
-
-  telegram-bot-api:
-    name: Telegram Bot API
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Clone Telegram Bot API
-        run: |
-          git clone --recursive https://github.com/tdlib/telegram-bot-api.git
-          git status telegram-bot-api >> telegram-bot-api-status
-
-      - name: Cache Bot API Binary
-        id: cache-bot-api
-        uses: actions/cache@v6
-        with:
-          path: telegram-bot-api-binary
-          key: CI-telegram-bot-api-ubuntu-24.04-${{ hashFiles('telegram-bot-api-status') }}
-
-      - name: Compile Telegram Bot API
-        if: steps.cache-bot-api.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get -o Acquire::Retries=5 -o APT::Update::Error-Mode=any update
-          sudo apt-get -o Acquire::Retries=5 install -y make git zlib1g-dev libssl-dev gperf cmake g++
-          cd telegram-bot-api
-          rm -rf build
-          mkdir build
-          cd build
-          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH=.. ..
-          cmake --build . --target install -j$(nproc)
-          cd ../..
-          ls -l telegram-bot-api/bin/telegram-bot-api*
-          cp telegram-bot-api/bin/telegram-bot-api telegram-bot-api-binary
-
-      - name: Upload Binary
-        uses: actions/upload-artifact@v7
-        with:
-          name: telegram-bot-api-binary
-          path: telegram-bot-api-binary
-
-  clean:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Delete older workflow runs and artifacts
-        uses: Mattraks/delete-workflow-runs@main
-        with:
-          token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          retain_days: 14
-          keep_minimum_runs: 10
+          git push -u origin master
