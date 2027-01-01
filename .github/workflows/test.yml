@@ -64,6 +64,10 @@ jobs:
           echo '默认配置地址（jsDelivr加速，指向本仓库tvbox-config.json）'
           sed -i 's#Hawk.get(HawkConfig.API_URL, "")#Hawk.get(HawkConfig.API_URL, "https://cdn.jsdelivr.net/gh/andrownzfz-momo/TVBoxOSC@master/tvbox-config.json")#g' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java
           grep -n 'cdn.jsdelivr.net/gh/andrownzfz-momo' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java | head -3
+          echo 'R8压缩：release已minifyEnabled，追加shrinkResources与R8 full mode'
+          sed -i '/minifyEnabled true/a\            shrinkResources true' app/build.gradle
+          grep -n -A2 'release {' app/build.gradle | head -6
+          sed -i '$a\android.enableR8.fullMode=true' ./gradle.properties
       - name: Compress Source Code
         if: ${{ env.commit }}
         working-directory: TVBoxOSC
@@ -175,5 +179,9 @@ jobs:
           git pull --rebase
           sed -i "/q215613905\/TVBoxOS/s#Updated: [a-zA-Z0-9]*#Updated: ${{ env.commit }}#" README.md
           git add --all
-          git commit -m "${{ env.commit }}"
-          git push -u origin master
+          if git diff --cached --quiet; then
+            echo "README构建记录无变化，跳过提交"
+          else
+            git commit -m "${{ env.commit }}"
+            git push -u origin master
+          fi
