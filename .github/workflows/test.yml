@@ -62,8 +62,32 @@ jobs:
           sed -i 's#<string name="app_name">TVBox</string>#<string name="app_name">全球影视</string>#' app/src/main/res/values/strings.xml
           grep app_name app/src/main/res/values/strings.xml
           echo '默认配置地址（jsDelivr加速，指向本仓库tvbox-config.json）'
-          sed -i 's#Hawk.get(HawkConfig.API_URL, "")#Hawk.get(HawkConfig.API_URL, "https://cdn.jsdelivr.net/gh/andrownzfz-momo/TVBoxOSC@master/tvbox-config.json")#g' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java
-          grep -n 'cdn.jsdelivr.net/gh/andrownzfz-momo' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java | head -3
+          sed -i 's#Hawk.get(HawkConfig.API_URL, "")#Hawk.get(HawkConfig.API_URL, "https://gh-proxy.com/https://raw.githubusercontent.com/andrownzfz-momo/TVBoxOSC/master/tvbox-config.json")#g' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java
+          grep -n 'gh-proxy.com/https://raw.githubusercontent.com/andrownzfz-momo' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java | head -3
+          echo '内置默认配置兜底：网络拉取失败时读assets里的tvbox-config.json'
+          mkdir -p app/src/main/assets
+          cp -f ${{ github.workspace }}/tvbox-config.json app/src/main/assets/tvbox-config.json
+          python3 - <<'PYEOF'
+          p='app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java'
+          s=open(p).read()
+          snippet='''                if (!TextUtils.isEmpty(error) && requestUrl.contains("tvbox-config.json")) {
+                              try {
+                                  java.io.InputStream is = App.getInstance().getAssets().open("tvbox-config.json");
+                                  java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                  byte[] buf = new byte[8192]; int n;
+                                  while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+                                  is.close();
+                                  result = baos.toString("UTF-8");
+                                  error = "";
+                              } catch (Throwable ignored) {}
+                          }
+          '''
+          assert 'final String finalResult = result;' in s
+          s=s.replace('                final String finalResult = result;', snippet+'                final String finalResult = result;',1)
+          open(p,'w').write(s)
+          print('asset fallback patched')
+          PYEOF
+          grep -n 'getAssets().open' app/src/main/java/com/github/tvbox/osc/api/ApiConfig.java
           echo '无点播站点时首页不再无限转圈：显示空状态并提示，首次默认进直播'
           sed -i 's#sourceViewModel.getSort(null);#showEmpty(); Toast.makeText(this, "默认配置暂无点播站点，可进直播或在设置填配置地址", Toast.LENGTH_LONG).show();#' app/src/main/java/com/github/tvbox/osc/ui/activity/HomeActivity.java
           sed -i 's#Hawk.get(HawkConfig.DEFAULT_LOAD_LIVE, false)#Hawk.get(HawkConfig.DEFAULT_LOAD_LIVE, true)#' app/src/main/java/com/github/tvbox/osc/ui/activity/HomeActivity.java
