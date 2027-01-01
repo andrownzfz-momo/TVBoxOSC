@@ -1,0 +1,68 @@
+{
+  "spider": "",
+  "wallpaper": "",
+  "sites": [],
+  "parses": [],
+  "lives": [
+    {
+      "name": "国内优选",
+      "type": 0,
+      "url": "https://live.zbds.top/tv/iptv4.m3u",
+      "playerType": 2,
+      "epg": "http://epg.51zmt.top:8000/api/diyp/?ch={name}&date={date}",
+      "logo": "https://tb.zbds.top/logo/{name}.png"
+    },
+    {
+      "name": "IPv6源",
+      "type": 0,
+      "url": "https://live.zbds.top/tv/iptv6.m3u",
+      "playerType": 2
+    },
+    {
+      "name": "Collect-IPTV",
+      "type": 0,
+      "url": "https://cdn.jsdelivr.net/gh/zilong7728/Collect-IPTV@main/best_sorted.m3u",
+      "playerType": 2
+    },
+    {
+      "name": "全球频道",
+      "type": 0,
+      "url": "https://iptv-org.github.io/iptv/index.m3u",
+      "playerType": 2
+    },
+    {
+      "name": "国内电视台",
+      "type": 0,
+      "url": "https://cdn.jsdelivr.net/gh/imDazui/Tvlist-awesome-m3u-m3u8@master/m3u/%E5%9B%BD%E5%86%85%E7%94%B5%E8%A7%86%E5%8F%B0202509.m3u",
+      "playerType": 2
+    },
+    {
+      "name": "港澳台",
+      "type": 0,
+      "url": "https://cdn.jsdelivr.net/gh/imDazui/Tvlist-awesome-m3u-m3u8@master/m3u/%E5%8F%B0%E6%B9%BE%E9%A6%99%E6%B8%AF%E6%BE%B3%E9%97%A8202506.m3u",
+      "playerType": 2
+    },
+    {
+      "name": "国外电视台",
+      "type": 0,
+      "url": "https://cdn.jsdelivr.net/gh/imDazui/Tvlist-awesome-m3u-m3u8@master/m3u/%E5%9B%BD%E5%A4%96%E7%94%B5%E8%A7%86%E5%8F%B0202409.m3u",
+      "playerType": 2
+    },
+    {
+      "name": "全国景区",
+      "type": 0,
+      "url": "https://cdn.jsdelivr.net/gh/imDazui/Tvlist-awesome-m3u-m3u8@master/m3u/%E5%85%A8%E5%9B%BD%E6%99%AF%E5%8C%BA%E6%BA%902025.m3u",
+      "playerType": 2
+    }
+  ],
+  "doh": [
+    {
+      "name": "腾讯",
+      "url": "https://doh.pub/dns-query"
+    },
+    {
+      "name": "阿里",
+      "url": "https://dns.alidns.com/dns-query"
+    }
+  ]
+}
